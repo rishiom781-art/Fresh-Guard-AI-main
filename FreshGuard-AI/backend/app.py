@@ -1,4 +1,5 @@
 import logging
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,6 +56,9 @@ async def handle_database_unavailable(request: Request, exc: PyMongoError) -> JS
 @app.on_event('startup')
 def load_models() -> None:
     model_manager.load()
+    if os.getenv('SEED_ON_START', 'false').lower() == 'true':
+        from scripts.seed import seed
+        seed()
 
 
 if __name__ == '__main__':

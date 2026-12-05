@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: freshguard-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./FreshGuard-AI/backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /docs
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD
+        generateValue: true
+      - key: SEED_ON_START
+        value: "false"
+      - key: FRONTEND_URL
+        fromService:
+          type: web
+          name: freshguard-web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: TOMATO_CLASSIFIER_PATH
+        value: /models/tomato/ripeness_yolo26s-cls_best.pt
+      - key: TOMATO_DETECTOR_PATH
+        value: /models/tomato/detector_yolo26s_best.pt
+
+  - type: web
+    name: freshguard-web
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm start -- -p $PORT
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: freshguard-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: NODE_ENV
+        value: production

@@ -4,6 +4,7 @@ import { ChangeEvent, DragEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { AlertTriangle, Check, ImagePlus, LoaderCircle, ShieldCheck, Upload, X } from 'lucide-react';
 import { FreshGuardShell } from '@/components/freshguard-shell';
+import { apiRequest } from '@/lib/api';
 import type { QualityInspection } from '@/lib/types';
 
 type DetectedTomato = {
@@ -70,17 +71,15 @@ export default function InspectPage() {
     setLoading(true);
     setError('');
     try {
-      const imageBase64 = await readAsDataUrl(file);
-      const response = await fetch('/api/inspection/analyze-batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64, orderId: orderId.trim() || undefined }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Tomato inspection failed.');
-      setTomatoes(payload.tomatoes || []);
-      setModelUsed(payload.modelUsed || '');
-      if (!payload.tomatoes?.length) setError('No tomatoes were detected. Try a clearer photo with less overlap.');
+      const body = new FormData();
+      body.append('image', file);
+      if (orderId.trim()) body.append('order_id', orderId.trim());
+      const response = await apiRequest('/api/inspections/batch', { method: 'POST', body });
+      const payload = await response.json() as { tomatoes?: Array<Record<string, unknown>> };
+      const findings = (payload.tomatoes || []).map(toTomatoFinding);
+      setTomatoes(findings);
+      setModelUsed('YOLO26 tomato detector and ripeness classifier');
+      if (!findings.length) setError('No tomatoes were detected. Try a clearer photo with less overlap.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Inspection could not be completed.');
     } finally {
@@ -92,15 +91,15 @@ export default function InspectPage() {
     setSavingId(tomato.inspection.id);
     setError('');
     try {
-      const response = await fetch(`/api/inspection/${encodeURIComponent(tomato.inspection.id)}/decision`, {
-        method: 'POST',
+      await apiRequest(`/api/inspections/${encodeURIComponent(tomato.inspection.id)}/decision`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ decision: decision === 'APPROVED' ? 'ACCEPT' : 'REJECT', reason: 'Manual quality review of this tomato.' }),
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Could not save the decision.');
       setTomatoes((current) => current.map((entry) => entry.inspection.id === tomato.inspection.id
-        ? { ...entry, inspection: payload.inspection }
+        ? { ...entry, inspection: { ...entry.inspection, decision,
+          riskLevel: decision === 'APPROVED' ? 'LOW' : 'HIGH',
+          recommendation: decision === 'APPROVED' ? 'Accept this tomato for packing.' : 'Reject and separate this tomato.' } }
         : entry));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the decision.');
@@ -192,11 +191,27 @@ function TomatoResult({ tomato, saving, onDecision }: { tomato: DetectedTomato; 
   </article>;
 }
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected photo.'));
-    reader.onerror = () => reject(new Error('Could not read the selected photo.'));
-    reader.readAsDataURL(file);
-  });
+function toTomatoFinding(value: Record<string, unknown>): DetectedTomato {
+  const item = value as { index: number; box_2d: number[]; inspection: {
+    inspection_id: string; order_id?: string; batch_id?: string; product: string; confidence: number;
+    quality_score: number; decision: string; details: string; timestamp: string; employee_id: string;
+  } };
+  const inspection = item.inspection;
+  const decision = inspection.decision === 'ACCEPT' ? 'APPROVED' : inspection.decision === 'REJECT' ? 'REJECTED' : 'REVIEW';
+  const shelfLifeEstimateDays = decision === 'REJECTED' ? 1 : decision === 'REVIEW' ? 3 : 7;
+  return {
+    index: item.index,
+    box: { top: item.box_2d[0], left: item.box_2d[1], bottom: item.box_2d[2], right: item.box_2d[3] },
+    inspection: {
+      id: inspection.inspection_id, orderId: inspection.order_id, productId: 'prod-003', productName: inspection.product,
+      batchNumber: inspection.batch_id || '', inspectorId: inspection.employee_id, inspectorName: inspection.employee_id,
+      imageUrl: '', overallScore: inspection.quality_score, freshnessScore: inspection.quality_score,
+      appearanceScore: inspection.confidence, ripenessScore: inspection.confidence,
+      riskLevel: decision === 'APPROVED' ? 'LOW' : decision === 'REVIEW' ? 'MEDIUM' : 'HIGH',
+      decision, defects: [], aiExplanation: inspection.details,
+      recommendation: decision === 'APPROVED' ? 'Accept this tomato for packing.' : decision === 'REVIEW' ? 'Hold for manual review.' : 'Reject and separate this tomato.',
+      shelfLifeEstimateDays, packagingAdvice: 'Store separately until this tomato is packed or reviewed.',
+      inspectedAt: inspection.timestamp, isAiGenerated: true,
+    },
+  };
 }

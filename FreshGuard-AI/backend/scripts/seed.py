@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import os
 
 from core.database import database, ensure_indexes
 from core.security import hash_password
@@ -27,6 +28,7 @@ def seed() -> None:
         ('EMP-1004', 'Demo Rider', 'rider@freshguard.ai', 'RIDER'),
         ('EMP-1005', 'Warehouse Administrator', 'admin@freshguard.ai', 'ADMIN'),
     ]
+    seed_password = os.getenv('SEED_PASSWORD', 'demo123')
     for employee_id, name, email, role in demo_users:
         database.users.update_one(
             {'employee_id': employee_id},
@@ -37,7 +39,7 @@ def seed() -> None:
                     'warehouse_id': 'WH-MTH-001',
                     'name': name,
                     'email': email,
-                    'password_hash': hash_password('demo123'),
+                    'password_hash': hash_password(seed_password),
                     'is_active': True,
                     'created_at': now,
                     'updated_at': now,
