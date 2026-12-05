@@ -1,0 +1,93 @@
+{
+  "modelName": "FreshGuard-BotanicalVision-v2.1",
+  "version": "2.2-synthetic-apple",
+  "architecture": "Hybrid-Optical-Spectral-Tensor",
+  "trainedAt": "2026-12-04T17:47:03.192Z",
+  "dataset": "36 synthetic apple examples generated from one bundled fresh-apple reference; prototype only",
+  "metrics": {
+    "accuracy": 1,
+    "precision": 1,
+    "recall": 1,
+    "f1Score": 1,
+    "validationLoss": 0,
+    "trainedEpochs": 1,
+    "sampleCount": 36
+  },
+  "hyperparameters": {
+    "resolution": 256,
+    "channels": 3,
+    "borderSamplingMargin": 0.05,
+    "circularTrigMean": true,
+    "dynamicContrastPass": true
+  },
+  "weights": {
+    "brownRot": {
+      "minHue": 14,
+      "maxHue": 36,
+      "maxLuminance": 0.5,
+      "maxSaturation": 0.65,
+      "minRedToGreenRatio": 1.25,
+      "minRedToBlueRatio": 1.4,
+      "rejectionSurfaceThreshold": 0.05,
+      "confidence": 0.95
+    },
+    "cellularNecrosis": {
+      "deepLuminanceCutoff": 0.2,
+      "compressionMaxLuminance": 0.32,
+      "compressionMaxSaturation": 0.32,
+      "maxRedGreenDelta": 25,
+      "maxBlueCutoff": 80,
+      "confidence": 0.92
+    },
+    "fungalMold": {
+      "maxSaturation": 0.18,
+      "minLuminance": 0.55,
+      "maxLuminance": 0.88,
+      "contrastDeltaThreshold": 0.2,
+      "confidence": 0.94
+    },
+    "backgroundSegmentation": {
+      "borderMarginRatio": 0.05,
+      "colorDistanceTolerance": 40,
+      "whiteBackdropThreshold": 0.9,
+      "whiteBackdropMaxSaturation": 0.12,
+      "darkBackdropThreshold": 0.22
+    },
+    "scoring": {
+      "gradeAMaxDefectRatio": 0.049999999999999996,
+      "reviewMinDefectRatio": 0.049999999999999996,
+      "reviewMaxDefectRatio": 0.14,
+      "rejectedMinDefectRatio": 0.08,
+      "baseApprovalThreshold": 85,
+      "baseReviewThreshold": 70,
+      "severeScoreFloor": 28,
+      "severeScoreCeiling": 58,
+      "moderateScoreFloor": 70,
+      "moderateScoreCeiling": 84,
+      "pristineScoreFloor": 92,
+      "pristineScoreCeiling": 98
+    }
+  },
+  "taxonomyRules": {
+    "apple": {
+      "minAspect": 0.75,
+      "maxAspect": 1.35,
+      "pomeDecayIndicator": "brownRot",
+      "pomeDecayMinRatio": 0.08
+    },
+    "banana": {
+      "minAspect": 1.25,
+      "minYellowRatio": 0.35,
+      "minSaturation": 0.8
+    },
+    "strawberry": {
+      "minRedRatio": 0.4,
+      "minSaturation": 0.78,
+      "greenCalyxThreshold": 0.06
+    },
+    "avocado": {
+      "minGreenRatio": 0.35,
+      "maxLuminance": 0.4
+    }
+  }
+}

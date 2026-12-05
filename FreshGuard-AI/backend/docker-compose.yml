@@ -1,0 +1,35 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      FRONTEND_URL: http://localhost:3000
+      TOMATO_CLASSIFIER_PATH: /models/tomato/ripeness_yolo26s-cls_best.pt
+      TOMATO_DETECTOR_PATH: /models/tomato/detector_yolo26s_best.pt
+      MONGODB_URI: mongodb://mongo:27017/freshguard
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/uploads
+      - ../../models/tomato:/models/tomato:ro
+
+  mongo:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_DATABASE: freshguard
+    ports:
+      - "27017:27017"
+    volumes:
+      - freshguard-mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  freshguard-mongo:
