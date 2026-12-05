@@ -8,7 +8,16 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 
-TOMATO_MODEL_DIR = Path(__file__).resolve().parents[3] / 'models' / 'tomato'
+
+def _tomato_model_dir() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        model_dir = parent / 'models' / 'tomato'
+        if model_dir.is_dir():
+            return model_dir
+    return Path('/models/tomato')
+
+
+TOMATO_MODEL_DIR = _tomato_model_dir()
 
 
 def _mongo_database_name() -> str:
@@ -45,6 +54,3 @@ class Settings:
 
 
 settings = Settings()
-
-
-
