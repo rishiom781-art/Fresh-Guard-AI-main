@@ -29,7 +29,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start -- -p $PORT
     envVars:
       - key: NEXT_PUBLIC_API_URL
